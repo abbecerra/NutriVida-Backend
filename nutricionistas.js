@@ -44,7 +44,15 @@ router.get('/:id/horarios', async (req, res) => {
     res.json({
       fecha,
       nutricionista_id: Number(req.params.id),
-      horarios: HORAS.filter(h => !ocupadas.has(h))
+      horarios: HORAS.filter(h => {
+        const ahora = new Intl.DateTimeFormat('sv-SE', {
+            timeZone: 'America/Santiago',
+            dateStyle: 'short',
+            timeStyle: 'medium'
+        }).format(new Date()).replace(' ', 'T');
+
+        return !ocupadas.has(h) && `${fecha}T${h}:00` > ahora;
+      })
     });
   } catch (e) {
     res.status(400).json({ mensaje: 'No se pudieron obtener horarios' });

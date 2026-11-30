@@ -44,7 +44,7 @@ router.post('/', permitirRoles('Paciente'), async (req, res) => {
     const { nutricionista_id, servicio_id, fecha_hora, observaciones } = req.body;
     if (!Number.isInteger(Number(nutricionista_id)) ||
         !Number.isInteger(Number(servicio_id)) ||
-        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(fecha_hora || '')) {
+        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:00)?$/.test(fecha_hora || '')) {
       return res.status(400).json({ mensaje: 'Datos de cita inválidos' });
     }
 
@@ -64,7 +64,7 @@ router.post('/', permitirRoles('Paciente'), async (req, res) => {
       CROSS JOIN servicios s
       WHERE n.id=$2 AND r.nombre='Nutricionista'
         AND n.activo=TRUE AND s.id=$3 AND s.activo=TRUE
-        AND $4::timestamp > NOW()
+        AND $4::timestamp > (NOW() AT TIME ZONE 'America/Santiago')
       RETURNING *
     `, [
       req.usuario.id, nutricionista_id, servicio_id,
@@ -78,7 +78,7 @@ router.post('/', permitirRoles('Paciente'), async (req, res) => {
   } catch (e) {
     res.status(e.code === '23505' ? 409 : 400).json({
       mensaje: e.code === '23505'
-        ? 'Ese horario ya está reservado'
+        ? 'El profesional o paciente ya tiene una reserva en ese horario'
         : 'No se pudo crear la cita'
     });
   }
@@ -115,6 +115,55 @@ router.patch('/:id/estado', async (req, res) => {
       mensaje: 'No se pudo actualizar la cita'
     });
   }
+});
+
+
+router.patch('/:id/reprogramar',
+    permitirRoles('Paciente'), async (req, res) => {
+    const { fecha_hora } = req.body;
+
+    const horas = [
+        '09:00','10:00','11:00','12:00',
+        '14:00','15:00','16:00'
+    ];
+
+    if (typeof fecha_hora !== 'string' ||
+        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:00)?$/.test(fecha_hora) ||
+        !horas.includes(fecha_hora.slice(11,16))) {
+        return res.status(400).json({
+            mensaje: 'Fecha u horario inválido'
+        });
+    }
+
+    try {
+        const { rows } = await db.query(`
+            UPDATE citas
+            SET fecha_hora=$1::timestamp,
+                estado='Pendiente'
+            WHERE id=$2
+              AND paciente_id=$3
+              AND estado IN ('Pendiente','Confirmada')
+              AND fecha_hora >
+                  (NOW() AT TIME ZONE 'America/Santiago')
+              AND $1::timestamp >
+                  (NOW() AT TIME ZONE 'America/Santiago')
+            RETURNING *
+        `, [fecha_hora, req.params.id, req.usuario.id]);
+
+        if (!rows.length) {
+            return res.status(404).json({
+                mensaje: 'Cita no disponible para reprogramar'
+            });
+        }
+
+        res.json(rows[0]);
+    } catch (e) {
+        res.status(e.code === '23505' ? 409 : 400).json({
+            mensaje: e.code === '23505'
+                ? 'El horario ya está ocupado'
+                : 'No se pudo reprogramar la cita'
+        });
+    }
 });
 
 module.exports = router;

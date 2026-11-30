@@ -44,6 +44,11 @@ app.get('/api/v1/health', (req, res) => {
   });
 });
 
+app.use('/api/v1/clinica', require('./clinica'));
+app.use('/api/v1/perfil', require('./perfil'));
+
+app.use('/api/v1/reportes', require('./reportes'));
+
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`NutriVida API funcionando en puerto ${PORT}`);
 });
