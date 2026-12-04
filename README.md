@@ -1,48 +1,113 @@
-# NutriVida — Backend (Node.js + Express + PostgreSQL)
+# NutriVida — Backend
 
-API REST del sistema NutriVida, proyecto de Desarrollo Full Stack 2 (Duoc UC).
+Examen Final Transversal (EFT)
+Desarrollo Full Stack II — DSY1104
+Duoc UC — Sección 003D
+Forma D: Clínica Nutricional NutriVida
 
-## Equipo
+## Integrantes
+
 - Matías Lazo Núñez
 - Esteban Alonso Toloza Araneda
 - Abraham Becerra Muñoz
 
-## Enlaces del proyecto
-- Swagger UI: http://54.243.53.206:3001/api-docs/
-- OpenAPI JSON: http://54.243.53.206:3001/api-docs.json
-- Health Check: http://54.243.53.206:3001/api/v1/health
-- Repositorio Backend: https://github.com/abbecerra/NutriVida-Backend
-- Repositorio Frontend: https://github.com/abbecerra/NutriVida-Frontend
+## Descripción
 
-## Decisiones técnicas
-- Express 5 para rutas REST y respuestas JSON.
-- PostgreSQL con `pg.Pool` y consultas parametrizadas para prevenir inyección SQL.
-- Conexión segura a Amazon RDS mediante certificado CA `global-bundle.pem`.
-- Autenticación JWT (vigencia de 1 hora), encriptación de contraseñas con bcryptjs (factor 12), middleware de validación de roles (Administrador, Nutricionista, Paciente) y verificación de estado activo.
-- Baja lógica de usuarios, servicios y planes mediante `activo = FALSE`.
-- Documentación interactiva con Swagger UI y especificación OpenAPI definida en `swagger.js`.
+API REST para la gestión de una clínica nutricional,
+con autenticación, administración de usuarios,
+servicios, planes, reservas y seguimiento clínico.
 
-## Variables de entorno requeridas
-Crear un archivo `.env` en la raíz del proyecto con las siguientes variables:
-- `PORT` (opcional, predeterminado `3001`)
-- `DB_HOST`
-- `DB_PORT` (predeterminado `5432`)
-- `DB_NAME`
-- `DB_USER`
-- `DB_PASSWORD`
-- `JWT_SECRET`
+## Tecnologías
 
-Además, `db.js` requiere el certificado `global-bundle.pem` en la raíz de `NutriVida-Backend` para la conexión SSL con Amazon RDS.
+- Node.js y Express 5.
+- PostgreSQL y Amazon RDS.
+- Amazon EC2.
+- JWT y bcryptjs.
+- Swagger y OpenAPI.
+- Git y GitHub.
 
-## Base de datos (`database.sql`)
-El script completo de creación de tablas, restricciones, índices únicos y carga de datos iniciales se encuentra en el archivo `database.sql` en la raíz de este repositorio:
-- `roles` (`id`, `nombre`) -> catálogo de roles (Administrador, Nutricionista, Paciente).
-- `usuarios` (`id`, `nombre`, `correo`, `password_hash`, `rol_id`, `activo`, `fecha_registro`) -> usuarios del sistema.
-- `servicios` (`id`, `nombre`, `descripcion`, `precio`, `duracion_minutos`, `activo`) -> servicios nutricionales.
-- `planes_nutricionales` (`id`, `nombre`, `descripcion`, `precio`, `duracion_dias`, `activo`) -> catálogo de planes.
-- `citas` (`id`, `paciente_id`, `nutricionista_id`, `servicio_id`, `fecha_hora`, `estado`, `observaciones`, `fecha_creacion`) -> reservas agendadas, con índice único `uq_citas_nutricionista_fecha_hora` para evitar doble reserva del mismo profesional en el mismo bloque horario.
+## Funcionalidades
 
-Para inicializar usuarios base (Administrador y Nutricionista) desde consola, ejecutar:
+- Autenticación y autorización por roles.
+- CRUD de usuarios, servicios, planes y categorías.
+- Reserva, confirmación, cancelación y reprogramación de citas.
+- Validación de disponibilidad y conflictos de horarios.
+- Fichas clínicas y mediciones antropométricas.
+- Planes alimentarios y seguimiento nutricional.
+- Recordatorios, comprobantes y reportes.
+- Persistencia de datos en PostgreSQL.
 
-```bash
-node crearUsuariosIniciales.js
+## Instalación
+
+Clonar el repositorio:
+
+    git clone https://github.com/abbecerra/NutriVida-Backend.git
+    cd NutriVida-Backend
+    npm ci
+
+Crear el archivo de configuración:
+
+    cp .env.example .env
+
+Configurar las variables:
+
+- PORT
+- DB_HOST
+- DB_PORT
+- DB_NAME
+- DB_USER
+- DB_PASSWORD
+- DB_SSL
+- JWT_SECRET
+
+Para una conexión local sin SSL, utilizar DB_SSL=false.
+Para Amazon RDS, utilizar SSL y el certificado oficial
+global-bundle.pem en la raíz del proyecto.
+
+Crear la base de datos PostgreSQL e importar database.sql.
+Aplicar las migraciones de la carpeta migrations en orden.
+
+Para inicializar los usuarios base:
+
+    node crearUsuariosIniciales.js
+
+Iniciar el servidor:
+
+    npm start
+
+## Seguridad
+
+Las contraseñas se protegen mediante hashes bcrypt.
+Los tokens JWT tienen una vigencia de una hora.
+Los endpoints privados verifican autenticación,
+roles y estado activo del usuario.
+
+Se utilizan consultas parametrizadas y restricciones
+de base de datos para proteger la integridad de los registros.
+
+No se incluyen credenciales reales en el repositorio.
+
+## Documentación API
+
+Swagger local:
+http://localhost:3001/api-docs/
+
+Swagger AWS:
+http://54.243.53.206:3001/api-docs/
+
+OpenAPI JSON:
+http://54.243.53.206:3001/api-docs.json
+
+Health Check:
+http://54.243.53.206:3001/api/v1/health
+
+## Repositorios
+
+Backend:
+https://github.com/abbecerra/NutriVida-Backend
+
+Frontend:
+https://github.com/abbecerra/NutriVida-Frontend
+
+Repositorio de origen:
+https://github.com/matias-nu/NutriVida.P2
