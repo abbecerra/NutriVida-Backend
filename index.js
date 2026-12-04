@@ -36,7 +36,8 @@ app.get('/api', (req, res) => {
   });
 });
 
-app.get('/api/v1/health', (req, res) => {
+app.get('/api/v1/health', async (req, res) => {
+  try { await require('./db').query('SELECT 1'); } catch { return res.status(503).json({ok:false}); }
   res.json({
     ok: true,
     servicio: 'NutriVida API',
@@ -48,6 +49,9 @@ app.use('/api/v1/clinica', require('./clinica'));
 app.use('/api/v1/perfil', require('./perfil'));
 
 app.use('/api/v1/reportes', require('./reportes'));
+
+app.use('/api/v1', require('./extras'));
+require('./extras').iniciar();
 
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`NutriVida API funcionando en puerto ${PORT}`);

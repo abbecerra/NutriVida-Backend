@@ -48,6 +48,7 @@ router.post('/', permitirRoles('Paciente'), async (req, res) => {
       return res.status(400).json({ mensaje: 'Datos de cita inválidos' });
     }
 
+    if (typeof observaciones !== 'string' || observaciones.trim().length < 10 || observaciones.length > 1000) return res.status(400).json({mensaje:'Motivo inválido'});
     const hora = fecha_hora.slice(11, 16);
     const fecha = fecha_hora.slice(0, 10);
     const validas = ['09:00','10:00','11:00','12:00','14:00','15:00','16:00'];
@@ -86,7 +87,7 @@ router.post('/', permitirRoles('Paciente'), async (req, res) => {
 
 router.patch('/:id/estado', async (req, res) => {
   const { estado } = req.body;
-  if (!['Confirmada', 'Cancelada', 'Completada'].includes(estado)) {
+  if (!['Confirmada', 'Cancelada', 'Completada', 'Inasistencia'].includes(estado)) {
     return res.status(400).json({ mensaje: 'Estado inválido' });
   }
   try {
@@ -101,14 +102,15 @@ router.patch('/:id/estado', async (req, res) => {
       (rol === 'Nutricionista' && cita.nutricionista_id === id);
 
     if (!permitido) return res.status(403).json({ mensaje: 'Sin permisos' });
-    if (['Cancelada', 'Completada'].includes(cita.estado)) {
+    if (['Cancelada', 'Completada', 'Inasistencia'].includes(cita.estado)) {
       return res.status(409).json({ mensaje: 'La cita ya está cerrada' });
     }
 
     const resultado = await db.query(
-      'UPDATE citas SET estado=$1 WHERE id=$2 RETURNING *',
+      "UPDATE citas SET estado=$1 WHERE id=$2 AND estado IN ('Pendiente','Confirmada') AND ($1 NOT IN ('Completada','Inasistencia') OR fecha_hora <= NOW() AT TIME ZONE 'America/Santiago') RETURNING *",
       [estado, req.params.id]
     );
+    if (!resultado.rowCount) return res.status(409).json({mensaje:'Transición no disponible'});
     res.json(resultado.rows[0]);
   } catch (e) {
     res.status(e.code === '23505' ? 409 : 400).json({

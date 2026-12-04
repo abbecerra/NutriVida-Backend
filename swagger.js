@@ -176,12 +176,31 @@ endpoint('/citas/{id}/estado', 'patch', 'Cambiar estado de cita', {
   body: {
     estado: {
       type: 'string',
-      enum: ['Confirmada', 'Cancelada', 'Completada']
+      enum: ['Confirmada', 'Cancelada', 'Completada', 'Inasistencia']
     }
   },
   required: ['estado']
 });
 
+
+endpoint('/categorias','get','Listar categorías');
+endpoint('/categorias','post','Crear categoría',{auth:true,body:{nombre:texto},required:['nombre']});
+endpoint('/categorias/{id}','put','Editar categoría',{auth:true,params:id,body:{nombre:texto}});
+endpoint('/categorias/{id}','delete','Desactivar categoría',{auth:true,params:id});
+endpoint('/recordatorios','get','Mis recordatorios',{auth:true});
+endpoint('/recordatorios/{id}','patch','Marcar leído',{auth:true,params:id});
+endpoint('/perfil','get','Mi perfil',{auth:true});
+endpoint('/perfil','put','Actualizar perfil',{auth:true,body:{nombre:texto,correo:texto,telefono:texto}});
+endpoint('/reportes','get','Reportes por rol',{auth:true});
+endpoint('/citas/{id}/reprogramar','patch','Reprogramar cita',{auth:true,params:id,body:{fecha_hora:texto}});
+endpoint('/clinica/pacientes','get','Pacientes asignados',{auth:true});
+endpoint('/clinica/pacientes/{id}','get','Seguimiento clínico',{auth:true,params:id});
+endpoint('/clinica/pacientes/{id}/ficha','put','Guardar ficha',{auth:true,params:id,body:{antecedentes:texto,alergias:texto,diagnostico:texto,objetivo:texto,observaciones:texto}});
+endpoint('/clinica/fichas/{id}/mediciones','post','Registrar medición',{auth:true,params:id,body:{peso:precio,altura:precio,cintura:precio}});
+endpoint('/clinica/fichas/{id}/planes','post','Registrar plan',{auth:true,params:id,body:{titulo:texto,desayuno:texto,almuerzo:texto,once:texto,cena:texto,recomendaciones:texto,fecha_termino:texto}});
+
+endpoint('/contacto','post','Registrar mensaje',{body:{nombre:texto,correo:texto,mensaje:texto},required:['nombre','correo','mensaje']});
+endpoint('/contacto','get','Mensajes recibidos',{auth:true});
 module.exports = function configurarSwagger(app) {
   app.get('/api-docs.json', (req, res) => res.json(document));
   app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(document));

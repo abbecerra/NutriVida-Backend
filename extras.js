@@ -1,0 +1,17 @@
+const express=require('express');
+const db=require('./db');
+const {verificarToken,permitirRoles}=require('./middleware/authMiddleware');
+const router=express.Router();
+const admin=[verificarToken,permitirRoles('Administrador')];
+const wrap=fn=>async(req,res)=>{try{await fn(req,res)}catch(e){console.error(e.code,e.message);res.status(e.code==='23505'?409:500).json({mensaje:'No se pudo completar la operación'})}};
+router.get('/categorias',wrap(async(req,res)=>res.json((await db.query('SELECT * FROM categorias WHERE activo ORDER BY nombre')).rows)));
+router.post('/categorias',...admin,wrap(async(req,res)=>{const n=req.body.nombre;if(typeof n!=='string'||!n.trim()||n.length>100)return res.status(400).json({mensaje:'Nombre inválido'});res.status(201).json((await db.query('INSERT INTO categorias(nombre) VALUES($1) RETURNING *',[n.trim()])).rows[0])}));
+router.put('/categorias/:id',...admin,wrap(async(req,res)=>{const n=req.body.nombre;if(typeof n!=='string'||!n.trim()||n.length>100)return res.status(400).json({mensaje:'Nombre inválido'});const r=await db.query('UPDATE categorias SET nombre=$1 WHERE id=$2 AND activo RETURNING *',[n.trim(),req.params.id]);res.status(r.rowCount?200:404).json(r.rows[0]||{mensaje:'No encontrada'})}));
+router.delete('/categorias/:id',...admin,wrap(async(req,res)=>{const r=await db.query('UPDATE categorias SET activo=false WHERE id=$1 AND activo RETURNING id',[req.params.id]);res.status(r.rowCount?200:404).json({mensaje:r.rowCount?'Desactivada':'No encontrada'})}));
+async function generar(){await db.query(`INSERT INTO recordatorios(cita_id,usuario_id,fecha_hora) SELECT c.id,u.id,c.fecha_hora FROM citas c CROSS JOIN LATERAL (VALUES(c.paciente_id),(c.nutricionista_id)) u(id) WHERE c.estado IN ('Pendiente','Confirmada') AND c.fecha_hora BETWEEN (NOW() AT TIME ZONE 'America/Santiago') AND (NOW() AT TIME ZONE 'America/Santiago')+interval '24 hours' ON CONFLICT DO NOTHING`)}
+router.get('/recordatorios',verificarToken,wrap(async(req,res)=>{await generar();res.json((await db.query(`SELECT r.*,s.nombre AS servicio FROM recordatorios r JOIN citas c ON c.id=r.cita_id JOIN servicios s ON s.id=c.servicio_id WHERE r.usuario_id=$1 AND c.fecha_hora=r.fecha_hora AND c.estado IN ('Pendiente','Confirmada') AND c.fecha_hora > (NOW() AT TIME ZONE 'America/Santiago') ORDER BY r.fecha_hora`,[req.usuario.id])).rows)}));
+router.patch('/recordatorios/:id',verificarToken,wrap(async(req,res)=>{const r=await db.query('UPDATE recordatorios SET leido=true WHERE id=$1 AND usuario_id=$2 RETURNING id',[req.params.id,req.usuario.id]);res.status(r.rowCount?200:404).json({mensaje:r.rowCount?'Leído':'No encontrado'})}));
+router.post('/contacto',wrap(async(req,res)=>{const {nombre,correo,mensaje}=req.body;if(typeof nombre!=='string'||!nombre.trim()||nombre.length>120||typeof correo!=='string'||correo.length>150||!/^\S+@\S+\.\S+$/.test(correo)||typeof mensaje!=='string'||mensaje.trim().length<10||mensaje.length>5000)return res.status(400).json({mensaje:'Datos inválidos'});await db.query('INSERT INTO mensajes_contacto(nombre,correo,mensaje) VALUES($1,$2,$3)',[nombre.trim(),correo.trim(),mensaje.trim()]);res.status(201).json({mensaje:'Mensaje registrado'})}));
+router.get('/contacto',...admin,wrap(async(req,res)=>res.json((await db.query('SELECT * FROM mensajes_contacto ORDER BY fecha DESC LIMIT 100')).rows)));
+module.exports=router;
+module.exports.iniciar=()=>{generar().catch(e=>console.error('Recordatorios:',e.code));setInterval(()=>generar().catch(e=>console.error('Recordatorios:',e.code)),60000).unref()};

@@ -32,28 +32,15 @@ router.get('/:id/horarios', async (req, res) => {
     `, [req.params.id]);
     if (!profesional.rowCount) return res.status(404).json({ mensaje: 'Nutricionista no encontrado' });
 
-    const { rows } = await db.query(`
-      SELECT TO_CHAR(fecha_hora, 'HH24:MI') AS hora
-      FROM citas
-      WHERE nutricionista_id=$1
-        AND fecha_hora::date=$2::date
-        AND estado IN ('Pendiente','Confirmada')
-    `, [req.params.id, fecha]);
-
-    const ocupadas = new Set(rows.map(r => r.hora));
-    res.json({
-      fecha,
-      nutricionista_id: Number(req.params.id),
-      horarios: HORAS.filter(h => {
-        const ahora = new Intl.DateTimeFormat('sv-SE', {
-            timeZone: 'America/Santiago',
-            dateStyle: 'short',
-            timeStyle: 'medium'
-        }).format(new Date()).replace(' ', 'T');
-
-        return !ocupadas.has(h) && `${fecha}T${h}:00` > ahora;
-      })
-    });
+    const servicio = Number(req.query.servicio_id || 0);
+    const {rows: dur} = await db.query('SELECT duracion_minutos FROM servicios WHERE id=$1 AND activo', [servicio]);
+    if(servicio && !dur.length) return res.status(400).json({mensaje:'Servicio inválido'});
+    const {rows} = await db.query(`SELECT h AS hora FROM unnest($3::text[]) h
+      WHERE ($2 || 'T' || h)::timestamp > NOW() AT TIME ZONE 'America/Santiago'
+      AND NOT EXISTS (SELECT 1 FROM citas c WHERE c.nutricionista_id=$1 AND c.estado IN ('Pendiente','Confirmada')
+      AND c.fecha_hora < ($2 || 'T' || h)::timestamp + make_interval(mins=>$4)
+      AND ($2 || 'T' || h)::timestamp < c.fecha_hora+make_interval(mins=>c.duracion_reservada))`,[req.params.id,fecha,HORAS,dur[0]?.duracion_minutos || 60]);
+    res.json({fecha,nutricionista_id:Number(req.params.id),horarios:rows.map(r=>r.hora)});
   } catch (e) {
     res.status(400).json({ mensaje: 'No se pudieron obtener horarios' });
   }
